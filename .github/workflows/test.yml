@@ -11,12 +11,11 @@ on:
       commit:
         description: "A roc-lang/roc commit with a published build, its full hash."
         required: true
-      # roc-mac is a self-hosted Mac registered with this repository, used while
-      # GitHub hands this account no Apple silicon runner. Pass macos-15 to use
-      # GitHub's.
+      # Without one, the test runs on roc-mac, a self-hosted Mac registered with
+      # this repository, when it is online, or else on GitHub's macos-15.
       apple-silicon-runner:
-        description: "The runner label for the Apple silicon test."
-        default: roc-mac
+        description: "The runner label for the Apple silicon test. Empty picks one."
+        default: ""
       only:
         description: "Test on this one runner label only, for example ubuntu-24.04."
         default: ""
@@ -25,15 +24,27 @@ on:
 permissions: {}
 
 jobs:
+  mac:
+    name: Pick the Mac
+    runs-on: ubuntu-24.04
+    outputs:
+      mac: ${{ steps.pick.outputs.mac }}
+    steps:
+      - id: pick
+        uses: niclas-ahden/roc-workflows/pick-mac@500ed2589c58cb4018772759d6f5b72678c14058
+        with:
+          token: ${{ secrets.RUNNER_STATUS_TOKEN }}
+
   test:
     name: Test (${{ matrix.os }})
+    needs: mac
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.only != '' && format('["{0}"]', inputs.only) || format('["ubuntu-24.04", "ubuntu-24.04-arm", "macos-15-intel", "{0}", "windows-2025"]', inputs.apple-silicon-runner)) }}
+        os: ${{ fromJSON(inputs.only != '' && format('["{0}"]', inputs.only) || format('["ubuntu-24.04", "ubuntu-24.04-arm", "macos-15-intel", "{0}", "windows-2025"]', inputs.apple-silicon-runner || needs.mac.outputs.mac)) }}
     defaults:
       run:
         shell: bash

@@ -19,12 +19,12 @@ on:
         description: "Build and replace the archives even when the release has them all."
         type: boolean
         default: false
-      # GitHub rarely hands this account an Apple silicon runner, so for now the
-      # default is roc-mac, a self-hosted runner on a Mac registered with this
-      # repository. Pass macos-15 to use GitHub's.
+      # GitHub rarely hands this account an Apple silicon runner, so the build
+      # runs on roc-mac, a self-hosted Mac registered with this repository,
+      # when it is online, or else on GitHub's macos-15.
       apple-silicon-runner:
-        description: "The runner label for the Apple silicon build."
-        default: roc-mac
+        description: "The runner label for the Apple silicon build. Empty picks one."
+        default: ""
 
 # Do not add permissions here! Configure them at the job level!
 permissions: {}
@@ -44,7 +44,15 @@ jobs:
       short: ${{ steps.resolve.outputs.short }}
       zig: ${{ steps.resolve.outputs.zig }}
       skip: ${{ steps.resolve.outputs.skip }}
+      mac: ${{ steps.mac.outputs.mac }}
     steps:
+      # Our own Mac when it is online, or else GitHub's.
+      - name: Pick the Mac
+        id: mac
+        uses: niclas-ahden/roc-workflows/pick-mac@500ed2589c58cb4018772759d6f5b72678c14058
+        with:
+          token: ${{ secrets.RUNNER_STATUS_TOKEN }}
+
       - name: Resolve the commit, its Zig version and what is published
         id: resolve
         env:
@@ -83,7 +91,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
-    timeout-minutes: 90
+    # The self-hosted Mac runs a few jobs at a time, and waiting for a turn there
+    # counts.
+    timeout-minutes: ${{ matrix.artifact_name == 'macos_apple_silicon' && 300 || 90 }}
     env:
       SHA: ${{ needs.resolve.outputs.sha }}
       FOLDER: roc-${{ matrix.artifact_name }}-${{ needs.resolve.outputs.short }}
@@ -93,7 +103,7 @@ jobs:
         include:
           - os: macos-15-intel
             artifact_name: macos_x86_64
-          - os: ${{ inputs.apple-silicon-runner }}
+          - os: ${{ inputs.apple-silicon-runner || needs.resolve.outputs.mac }}
             artifact_name: macos_apple_silicon
           - os: ubuntu-22.04
             artifact_name: linux_x86_64

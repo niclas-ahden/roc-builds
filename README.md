@@ -40,8 +40,8 @@ macOS the Darwin sysroot. A commit that is already published is skipped unless
 the run passes `force`, which replaces the archives and their checksums, so
 repositories pinned to an older commit of this one stop accepting them.
 
-The Apple silicon build runs on `roc-mac`, a self-hosted runner on a Mac, until
-GitHub hands this account Apple silicon runners. Workflows from pull requests
+The Apple silicon build runs on `roc-mac`, a self-hosted runner on a Mac, when
+it is online, or else on GitHub's `macos-15`. Workflows from pull requests
 of outside contributors wait for approval, so no one else can run code on it.
 
 `gh workflow run test.yml -R niclas-ahden/roc-builds -f commit=<full hash>`
